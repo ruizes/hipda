@@ -139,7 +139,8 @@ public class ThreadDetailJob extends BaseJob {
                 mUrl += "&authorid=" + mAuthorId;
 
         }
-        return OkHttpHelper.getInstance().get(mUrl, mSessionId, OkHttpHelper.FORCE_NETWORK);
+        // Use cache if available, otherwise fetch from network
+        return OkHttpHelper.getInstance().get(mUrl, mSessionId, OkHttpHelper.PREFER_CACHE);
     }
 
     private String getThreadAuthorId() {
