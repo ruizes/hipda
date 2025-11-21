@@ -331,6 +331,16 @@ public class ThreadDetailFragment extends BaseFragment {
             EventBus.getDefault().register(this);
         if (!mInloading) {
             if (mDetailAdapter.getDataCount() == 0) {
+                // Try to load cached data from database first
+                if (HiUtils.isValidId(mTid)) {
+                    mCache.loadFromDatabase(mTid);
+                    if (mCache.get(mGotoPage) != null) {
+                        mLoadingView.setState(ContentLoadingView.CONTENT);
+                        showOrLoadPage(false);
+                        return;
+                    }
+                }
+                // If no cached data, refresh from network
                 refresh();
             } else {
                 mLoadingView.setState(ContentLoadingView.CONTENT);
@@ -1139,8 +1149,12 @@ public class ThreadDetailFragment extends BaseFragment {
 
         setActionBarTitle(mTitle);
 
-        if (!refresh && mCache.get(mGotoPage) != null) {
+        // Check if we have cached data for the requested page
+        DetailListBean cachedData = mCache.get(mGotoPage);
+        boolean hasCachedData = cachedData != null;
+        boolean isNetworkAvailable = HiUtils.isNetworkAvailable(getActivity());
 
+        if (hasCachedData) {
             final int gotoFloor = mGotoFloor;
             final String gotoPostId = mGotoPostId;
             final int gotoPage = mGotoPage;
@@ -1148,7 +1162,7 @@ public class ThreadDetailFragment extends BaseFragment {
             mGotoFloor = -1;
             mGotoPage = -1;
 
-            mDetailAdapter.addDatas(mCache.get(gotoPage));
+            mDetailAdapter.addDatas(cachedData);
 
             mRecyclerView.post(new Runnable() {
                 @Override
@@ -1189,15 +1203,23 @@ public class ThreadDetailFragment extends BaseFragment {
             if (gotoPage == mMaxPage) {
                 mRecyclerView.setFooterState(XFooterView.STATE_END);
             }
+        }
 
-        } else {
-            int fetchType = FETCH_NORMAL;
-            if (refresh || mGotoPage == mMaxPage || mGotoPage == LAST_PAGE) {
-                fetchType = FETCH_REFRESH;
+        // If we don't have cached data or we're refreshing, try to fetch from network
+        if (!hasCachedData || refresh) {
+            if (isNetworkAvailable) {
+                int fetchType = FETCH_NORMAL;
+                if (refresh || mGotoPage == mMaxPage || mGotoPage == LAST_PAGE) {
+                    fetchType = FETCH_REFRESH;
+                }
+                mInloading = true;
+                mLoadingView.setState(ContentLoadingView.LOAD_NOW);
+                startJob(mGotoPage, fetchType, POSITION_NORMAL);
+            } else if (!hasCachedData) {
+                // No network and no cached data, show error
+                mLoadingView.setState(ContentLoadingView.ERROR);
+                UIUtils.toast("网络连接不可用，请检查网络设置");
             }
-            mInloading = true;
-            mLoadingView.setState(ContentLoadingView.LOAD_NOW);
-            startJob(mGotoPage, fetchType, POSITION_NORMAL);
         }
     }
 
