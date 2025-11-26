@@ -505,6 +505,18 @@ public class ThreadDetailFragment extends BaseFragment {
     private void refresh() {
         mInloading = true;
         mLoadingView.setState(ContentLoadingView.LOADING);
+        
+        // 首先尝试从本地缓存加载数据
+        DetailListBean cachedData = ThreadCacheDao.getThreadContent(mTid);
+        if (cachedData != null) {
+            // 如果有缓存数据，先显示缓存
+            handleThreadDetailData(cachedData, FETCH_REFRESH, POSITION_NORMAL);
+            mDataReceived = true;
+            mLoadingView.setState(ContentLoadingView.CONTENT);
+            mInloading = false;
+        }
+        
+        // 然后继续从网络加载最新数据
         startJob(mGotoPage, FETCH_REFRESH, POSITION_NORMAL);
     }
 
@@ -1396,6 +1408,27 @@ public class ThreadDetailFragment extends BaseFragment {
         }
     }
 
+    /**
+     * 生成帖子AI摘要
+     * @param detailList 帖子详情列表
+     */
+    private void generateAISummary(DetailListBean detailList) {
+        AISummaryHelper.generateSummary(getActivity(), detailList, new AISummaryHelper.OnSummaryGeneratedListener() {
+            @Override
+            public void onSummaryGenerated(String summary, List<String> hotComments) {
+                // 这里可以将摘要显示在界面上，比如添加一个摘要栏
+                Log.d("AISummary", "生成的摘要: " + summary);
+                Log.d("AISummary", "热门评论: " + hotComments.toString());
+                // 可以在这里添加显示摘要的UI逻辑
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                Log.e("AISummary", "生成摘要失败: " + errorMessage);
+            }
+        });
+    }
+
     private class ThreadDetailEventCallback extends EventCallback<ThreadDetailEvent> {
         @Override
         public void onFail(ThreadDetailEvent event) {
@@ -1462,6 +1495,12 @@ public class ThreadDetailFragment extends BaseFragment {
                 }
                 mGotoPage = details.getPage();
                 showOrLoadPage();
+                // 保存最新数据到本地缓存
+                if (details.getPage() == 1) {
+                    ThreadCacheDao.saveThreadContent(mTid, mTitle, mMaxPage, details);
+                    // 生成帖子AI摘要
+                    generateAISummary(details);
+                }
             }
 
             if (!mHistorySaved || details.getPage() == 1) {

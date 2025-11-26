@@ -8,7 +8,9 @@ import net.jejer.hipda.utils.Utils;
 import java.util.ArrayList;
 import java.util.Collection;
 
-public class DetailBean {
+public class DetailBean implements Serializable {
+
+    private static final long serialVersionUID = 1L;
     private String mAuthor;
     private String mUid;
     private String mAvatarUrl;
