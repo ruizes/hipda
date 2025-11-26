@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-public class DetailListBean {
+public class DetailListBean implements Serializable {
+
+    private static final long serialVersionUID = 1L;
     final private List<DetailBean> mDetailBeans = new ArrayList<>();
     final private HashMap<String, DetailBean> mPostIdMap = new HashMap<>();
 
